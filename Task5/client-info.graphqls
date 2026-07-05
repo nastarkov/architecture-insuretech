@@ -1,0 +1,76 @@
+# GraphQL-схема сервиса client-info
+# Спроектирована на основе Swagger-контракта REST API (v1)
+#
+# Покрывает три существующих ресурса:
+#   GET /clients/{id}             -> query client { id, name, age }
+#   GET /clients/{id}/documents   -> query client { documents { ... } }
+#   GET /clients/{id}/relatives   -> query client { relatives { ... } }
+#
+# Ключевая идея: вместо трёх отдельных REST-эндпоинтов — один корневой
+# запрос client(id), у которого documents и relatives являются полями.
+# Потребитель сам решает во время запроса, какие поля и вложенные объекты
+# ему нужны в конкретном сценарии, и получает их за один HTTP-запрос,
+# без дублирования round-trip'ов на каждый отдельный ресурс.
+
+scalar Date
+
+"""
+Корневой тип запросов сервиса client-info.
+"""
+type Query {
+  """
+  Получить клиента по ID.
+  Эквивалент GET /clients/{id}, но с возможностью сразу
+  дозапросить documents и/или relatives в этом же запросе.
+  """
+  client(id: ID!): Client
+}
+
+"""
+Клиент сервиса. Базовые поля соответствуют объекту Client из REST-контракта.
+Поля documents и relatives вынесены как связи (relations) — при их
+отсутствии в запросе резолверы не выполняются и лишние данные не передаются,
+что решает проблему избыточной нагрузки при большом атрибутивном составе (500+ полей).
+"""
+type Client {
+  id: ID!
+  name: String
+  age: Int
+
+  """
+  Документы клиента.
+  Эквивалент GET /clients/{id}/documents.
+  Резолвится независимо от базовых полей Client — запрашивается,
+  только если явно указано в запросе.
+  """
+  documents: [Document!]
+
+  """
+  Родственники клиента.
+  Эквивалент GET /clients/{id}/relatives.
+  Резолвится независимо от базовых полей Client — запрашивается,
+  только если явно указано в запросе.
+  """
+  relatives: [Relative!]
+}
+
+"""
+Документ клиента. Соответствует объекту Document из REST-контракта.
+"""
+type Document {
+  id: ID!
+  type: String
+  number: String
+  issueDate: Date
+  expiryDate: Date
+}
+
+"""
+Родственник клиента. Соответствует объекту Relative из REST-контракта.
+"""
+type Relative {
+  id: ID!
+  relationType: String
+  name: String
+  age: Int
+}
